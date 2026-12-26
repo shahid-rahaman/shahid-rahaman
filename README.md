@@ -1,1 +1,4 @@
-![My Top Languages](./assets/languages.svg)
+<p align="center">
+  <img src="./assets/stats.svg" alt="GitHub Stats" height="195" />
+  <img src="./assets/languages.svg" alt="Top Languages" height="195" />
+</p>
