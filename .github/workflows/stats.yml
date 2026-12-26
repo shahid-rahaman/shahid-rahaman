@@ -32,7 +32,7 @@ jobs:
               const user = "shahid-rahaman";
               const headers = { Authorization: `Bearer ${process.env.GH_TOKEN}`, "User-Agent": user };
               const q = `query($u:String!){user(login:$u){contributionsCollection{contributionCalendar{totalContributions}}repositoriesContributedTo(first:100,includeUserRepositories:false,contributionTypes:[COMMIT,ISSUE,PULL_REQUEST,PULL_REQUEST_REVIEW]){nodes{nameWithOwner owner{login avatarUrl}}}}}`;
-              const gql = await fetch("https://api.github.com/graphql", { method: "POST", headers, body: JSON.stringify({ query: q, variables: { u: user } }) }).then(r => r.json());
+              const gql = await fetch("https://github.com", { method: "POST", headers, body: JSON.stringify({ query: q, variables: { u: user } }) }).then(r => r.json());
               const uData = gql.data?.user;
               const totalYear = uData?.contributionsCollection?.contributionCalendar?.totalContributions || 0;
               const repos = new Map();
