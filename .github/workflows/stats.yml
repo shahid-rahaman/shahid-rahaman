@@ -26,29 +26,32 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.STATS_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
+          gh api graphql -f query='query($u:String!){user(login:$u){contributionsCollection{contributionCalendar{totalContributions}}repositoriesContributedTo(first:100,includeUserRepositories:false,contributionTypes:[COMMIT,ISSUE,PULL_REQUEST,PULL_REQUEST_REVIEW]){nodes{nameWithOwner owner{login avatarUrl}}}}}' -f u=shahid-rahaman > gql.json
+          gh api "search/issues?q=author:shahid-rahaman+-user:shahid-rahaman&per_page=100" > search.json
           node -e '
             const fs = require("fs");
-            (async () => {
-              const user = "shahid-rahaman";
-              const headers = { Authorization: `Bearer ${process.env.GH_TOKEN}`, "User-Agent": user };
-              const q = `query($u:String!){user(login:$u){contributionsCollection{contributionCalendar{totalContributions}}repositoriesContributedTo(first:100,includeUserRepositories:false,contributionTypes:[COMMIT,ISSUE,PULL_REQUEST,PULL_REQUEST_REVIEW]){nodes{nameWithOwner owner{login avatarUrl}}}}}`;
-              const gql = await fetch("https://github.com", { method: "POST", headers, body: JSON.stringify({ query: q, variables: { u: user } }) }).then(r => r.json());
-              const uData = gql.data?.user;
-              const totalYear = uData?.contributionsCollection?.contributionCalendar?.totalContributions || 0;
-              const repos = new Map();
-              (uData?.repositoriesContributedTo?.nodes || []).forEach(r => repos.set(r.nameWithOwner, r.owner));
-              const search = await fetch(`https://github.com{user}+-user:${user}&per_page=100`, { headers }).then(r => r.json());
-              (search.items || []).forEach(i => {
-                const name = i.repository_url.replace("https://github.com", "");
-                const owner = name.split("/")[0];
-                if (!repos.has(name)) repos.set(name, { login: owner, avatarUrl: `https://github.com{owner}.png?size=64` });
-              });
-              const badges = [...repos.entries()].map(([repo, o]) => `<a href="https://github.com{repo}" title="${repo}"><img src="${o.avatarUrl}" width="40" height="40" alt="${repo}" /></a>`).join(" ");
-              const out = `**Total Contributions (Last 12 Months):** ${totalYear} | **External Repositories Contributed To (PRs, Issues & Commits):** ${repos.size}\n\n<p align="left">${badges}</p>`;
-              let md = fs.readFileSync("README.md", "utf8");
-              md = md.replace(/<!-- contrib-stats:start -->[\s\S]*?<!-- contrib-stats:end -->/, `<!-- contrib-stats:start -->\n${out}\n<!-- contrib-stats:end -->`);
-              fs.writeFileSync("README.md", md);
-            })();
+            const gql = JSON.parse(fs.readFileSync("gql.json", "utf8"));
+            const search = JSON.parse(fs.readFileSync("search.json", "utf8"));
+            const u = gql.data?.user;
+            const total = u?.contributionsCollection?.contributionCalendar?.totalContributions || 0;
+            const repos = new Map();
+            (u?.repositoriesContributedTo?.nodes || []).forEach(r => repos.set(r.nameWithOwner, r.owner));
+            (search.items || []).forEach(i => {
+              const parts = i.repository_url.split("/").slice(-2);
+              const name = parts.join("/");
+              const owner = parts[0];
+              if (!repos.has(name)) repos.set(name, { login: owner, avatarUrl: ["https:/", "github.com", owner + ".png?size=64"].join("/") });
+            });
+            const badges = [...repos.entries()].map(([repo, o]) => {
+              const href = ["https:/", "github.com", repo].join("/");
+              return `<a href="${href}" title="${repo}"><img src="${o.avatarUrl}" width="40" height="40" alt="${repo}" /></a>`;
+            }).join(" ");
+            const out = `**Total Contributions (Last 12 Months):** ${total} | **External Repositories Contributed To (PRs, Issues & Commits):** ${repos.size}\n\n<p align="left">${badges}</p>`;
+            let md = fs.readFileSync("README.md", "utf8");
+            md = md.replace(/<!-- contrib-stats:start -->[\s\S]*?<!-- contrib-stats:end -->/, `<!-- contrib-stats:start -->\n${out}\n<!-- contrib-stats:end -->`);
+            fs.writeFileSync("README.md", md);
+            fs.unlinkSync("gql.json");
+            fs.unlinkSync("search.json");
           '
       - run: |
           git config user.name "github-actions[bot]"
