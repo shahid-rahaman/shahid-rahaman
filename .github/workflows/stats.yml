@@ -93,7 +93,7 @@ jobs:
 
               const file = `assets/org-${o.login}.svg`;
               fs.writeFileSync(file, svg);
-              const link = ["https:/", "github.com", "search?q=org%3A" + o.login + "+author%3Ashahid-rahaman&type=issues"].join("/");
+              const link = ["https:/", "github.com", "search?q=org%3A" + o.login + "+author%3Ashahid-rahaman&type=pullrequests"].join("/");
               cardsHtml.push(`<a href="${link}"><img src="./${file}" alt="${o.login} Contributions" /></a>`);
             }
 
