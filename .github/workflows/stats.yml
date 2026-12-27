@@ -19,10 +19,10 @@ jobs:
       - uses: stats-organization/github-readme-stats-action@v2
         with:
           card: stats
-          options: username=shahid-rahaman&show_icons=true&include_all_commits=true&show=reviews,discussions_started,discussions_answered&theme=tokyonight
+          options: username=shahid-rahaman&show_icons=true&include_all_commits=true&hide_rank=true&show=reviews,discussions_started,discussions_answered&theme=tokyonight
           path: assets/stats.svg
           token: ${{ secrets.STATS_TOKEN || secrets.GITHUB_TOKEN }}
-      - name: Fetch Open Source Orgs
+      - name: Generate Organization Contribution Cards
         env:
           GH_TOKEN: ${{ secrets.STATS_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
@@ -39,7 +39,7 @@ jobs:
             (gql.data?.user?.repositoriesContributedTo?.nodes || []).forEach(r => {
               repos.add(r.nameWithOwner);
               const o = r.owner.login;
-              if (!orgs.has(o)) orgs.set(o, { login: o, avatar: r.owner.avatarUrl, stars: 0, merged: 0 });
+              if (!orgs.has(o)) orgs.set(o, { login: o, avatar: r.owner.avatarUrl, stars: 0, prs: 0, merged: 0, issues: 0 });
               orgs.get(o).stars += r.stargazerCount || 0;
             });
 
@@ -50,7 +50,7 @@ jobs:
               for (const item of (data.items || [])) {
                 const repo = item.repository_url.split("/").slice(-2).join("/");
                 const o = repo.split("/")[0];
-                if (!orgs.has(o)) orgs.set(o, { login: o, avatar: ["https:/", "github.com", o + ".png?size=64"].join("/"), stars: 0, merged: 0 });
+                if (!orgs.has(o)) orgs.set(o, { login: o, avatar: ["https:/", "github.com", o + ".png?size=64"].join("/"), stars: 0, prs: 0, merged: 0, issues: 0 });
                 if (!repos.has(repo)) {
                   repos.add(repo);
                   try {
@@ -58,21 +58,45 @@ jobs:
                     orgs.get(o).stars += rInfo.stargazers_count || 0;
                   } catch (e) {}
                 }
-                if (item.pull_request && item.pull_request.merged_at) {
-                  orgs.get(o).merged += 1;
+                if (item.pull_request) {
+                  orgs.get(o).prs += 1;
+                  if (item.pull_request.merged_at) orgs.get(o).merged += 1;
+                } else {
+                  orgs.get(o).issues += 1;
                 }
               }
             }
 
+            if (!fs.existsSync("assets")) fs.mkdirSync("assets");
             const fmt = n => n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, "") + "k" : n;
-            const list = [...orgs.values()].sort((a, b) => b.stars - a.stars).map(o => {
+            const cardsHtml = [];
+
+            for (const o of [...orgs.values()].sort((a, b) => b.stars - a.stars)) {
+              let b64 = "";
+              try {
+                b64 = execSync(`curl -sL "${o.avatar}" | base64 -w 0`, { encoding: "utf8" });
+              } catch (e) {}
+
+              const svg = `<svg width="265" height="118" viewBox="0 0 265 118" fill="none" xmlns="http://w3.org">
+                <rect x="0.5" y="0.5" width="264" height="117" rx="4.5" fill="#1a1b27" stroke="#38bdae" stroke-opacity="0.35"/>
+                ${b64 ? `<clipPath id="c-${o.login}"><circle cx="28" cy="28" r="14"/></clipPath><image href="data:image/png;base64,${b64}" x="14" y="14" width="28" height="28" clip-path="url(#c-${o.login})"/>` : ""}
+                <text x="50" y="33" fill="#70a5fd" font-family="Segoe UI, Ubuntu, Sans-Serif" font-size="16" font-weight="700">${o.login}</text>
+                <g transform="translate(18, 56)" fill="#38bdae" font-family="Segoe UI, Ubuntu, Sans-Serif" font-size="12" font-weight="600">
+                  <text x="0" y="0">★ Stars: <tspan fill="#bf91f3">${fmt(o.stars)}</tspan></text>
+                  <text x="125" y="0">⑂ PRs: <tspan fill="#bf91f3">${o.prs}</tspan></text>
+                  <text x="0" y="24">✔ Merged: <tspan fill="#3fb950">${o.merged}</tspan></text>
+                  <text x="125" y="24">ⓘ Issues: <tspan fill="#bf91f3">${o.issues}</tspan></text>
+                </g>
+              </svg>`;
+
+              const file = `assets/org-${o.login}.svg`;
+              fs.writeFileSync(file, svg);
               const link = ["https:/", "github.com", "search?q=org%3A" + o.login + "+author%3Ashahid-rahaman&type=issues"].join("/");
-              const stats = `⭐ ${fmt(o.stars)}${o.merged > 0 ? ` · 🟣 ${o.merged} merged` : ""}`;
-              return `- <a href="${link}"><img src="${o.avatar}" width="20" height="20" align="absmiddle" /> <b>${o.login}</b></a> — ${stats}`;
-            }).join("\n");
+              cardsHtml.push(`<a href="${link}"><img src="./${file}" alt="${o.login} Contributions" /></a>`);
+            }
 
             let md = fs.readFileSync("README.md", "utf8");
-            md = md.replace(/<!-- contrib-stats:start -->[\s\S]*?<!-- contrib-stats:end -->/, `<!-- contrib-stats:start -->\n${list}\n<!-- contrib-stats:end -->`);
+            md = md.replace(/<!-- contrib-stats:start -->[\s\S]*?<!-- contrib-stats:end -->/, `<!-- contrib-stats:start -->\n<p align="left">\n  ${cardsHtml.join("\n  ")}\n</p>\n<!-- contrib-stats:end -->`);
             fs.writeFileSync("README.md", md);
             fs.unlinkSync("gql.json");
             fs.unlinkSync("search.json");
