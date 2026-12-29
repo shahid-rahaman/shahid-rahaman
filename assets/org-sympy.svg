@@ -3,7 +3,7 @@
       <circle cx="24" cy="27" r="6" fill="#3fb950"/>
       <text x="38" y="33" fill="#70a5fd" font-family="Segoe UI, Ubuntu, Sans-Serif" font-size="16" font-weight="700">sympy</text>
       <g transform="translate(18, 58)" fill="#38bdae" font-family="Segoe UI, Ubuntu, Sans-Serif" font-size="12" font-weight="600">
-        <text x="0" y="0">★ Stars: <tspan fill="#bf91f3">15.2k</tspan></text>
+        <text x="0" y="0">★ Stars: <tspan fill="#bf91f3">15.3k</tspan></text>
         <text x="125" y="0">⑂ PRs: <tspan fill="#bf91f3">12</tspan></text>
         <text x="0" y="24">✔ Merged: <tspan fill="#3fb950">2</tspan></text>
         <text x="125" y="24">ⓘ Issues: <tspan fill="#bf91f3">3</tspan></text>
